@@ -24,22 +24,22 @@ td{padding:9px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tab
 td.n{text-align:right}tr.bad td{color:var(--gold)}
 .eq{font:500 26px 'JetBrains Mono',monospace;color:var(--ink);background:#05040A;border:1px solid var(--line);border-radius:14px;padding:16px 20px}
 footer{display:flex;justify-content:space-between;font:500 22px 'JetBrains Mono',monospace;color:var(--muted)}
-</style></head><body><header><div class='who'>Bohdan Havryliuk · github.com/bogdan734/retrieval-lab</div><h1>Which retrieval for <em>RAG</em>?</h1><div class='sub'>BM25, dense, hybrid and a reranker on three BEIR sets, every difference with a paired 95% interval.</div></header><div class='grid'>
+</style></head><body><header><div class='who'>Bohdan Havryliuk · github.com/bogdan734/retrieval-lab</div><h1>Which retrieval for <em>RAG</em>?</h1><div class='sub'>BM25, two dense models, hybrid and a reranker on three BEIR sets, every difference with a paired 95% interval.</div></header><div class='grid'>
 <div class='panel'><h2>The setup</h2><ol>
 <li><span><span class='hl'>BM25</span> from scratch on a sparse matrix, checked against the published Anserini numbers.</span></li>
-<li><span><span class='c'>E5</span> dense vectors, then reciprocal rank fusion of both top-100 lists.</span></li>
+<li><span>Two dense models, <span class='c'>E5</span> and <span class='c'>Qwen3</span>, each fused with BM25 by reciprocal rank fusion.</span></li>
 <li><span>An MS MARCO cross-encoder re-scores the fused top 100.</span></li></ol></div>
 <div class='panel'><h2>The verdict</h2>
-<p><span class='hl'>Hybrid</span> beats BM25 on all three sets, beats dense on two and ties on the third, at 12 ms a query.</p>
-<p>The reranker added nothing measurable over hybrid, lost on SciFact, and was <span class='hl'>30–40×</span> slower.</p>
+<p>Fusion helps when BM25 and the dense model score close, and <span class='hl'>hurts</span> when one is far ahead.</p>
+<p>A better dense model moved more than fusion or the reranker, which added nothing measurable and was <span class='hl'>30–40×</span> slower.</p>
 <div class='eq'>RRF(d) = Σ 1 / (60 + rank(d))</div></div>
 <div class='panel wide chart'><h2>nDCG@10 by method and dataset</h2><img src='ndcg.png'></div>
-<div class='panel'><h2>Hybrid minus BM25, nDCG@10</h2><table>
-<tr><th>dataset</th><th>gain</th><th>95% CI</th></tr>
-<tr><td>SciFact</td><td class='n'>+0.042</td><td class='n'>[+0.017, +0.066]</td></tr>
-<tr><td>NFCorpus</td><td class='n'>+0.029</td><td class='n'>[+0.017, +0.041]</td></tr>
-<tr><td>FiQA</td><td class='n'>+0.125</td><td class='n'>[+0.109, +0.141]</td></tr></table></div>
+<div class='panel'><h2>Hybrid minus dense (Qwen3), nDCG@10</h2><table>
+<tr><th>dataset</th><th>change</th><th>95% CI</th></tr>
+<tr><td>SciFact</td><td class='n'>+0.038</td><td class='n'>[+0.012, +0.064]</td></tr>
+<tr><td>NFCorpus</td><td class='n'>+0.006</td><td class='n'>[−0.006, +0.019]</td></tr>
+<tr class='bad'><td>FiQA</td><td class='n'>−0.065</td><td class='n'>[−0.084, −0.046]</td></tr></table></div>
 <div class='panel'><h2>Why intervals</h2>
-<p>On SciFact the dense model looks <span class='hl'>0.018</span> better than BM25. The interval is <span class='c'>[−0.019, +0.054]</span>: it could be noise.</p>
+<p>On SciFact the E5 model looks <span class='hl'>0.018</span> better than BM25. The interval is <span class='c'>[−0.019, +0.054]</span>: it could be noise.</p>
 <p>An average alone would have called it a win.</p></div>
 </div><footer><span>python -m retrieval.experiments · python -m retrieval.plot</span><span>Apache-2.0</span></footer></body></html>
