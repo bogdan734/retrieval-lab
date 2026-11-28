@@ -1,0 +1,13 @@
+[project]
+name = "retrieval-lab"
+version = "0.1.0"
+description = "BM25, dense, hybrid and reranked retrieval on BEIR, with paired confidence intervals."
+requires-python = ">=3.11"
+license = "Apache-2.0"
+
+[tool.ruff]
+line-length = 120
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

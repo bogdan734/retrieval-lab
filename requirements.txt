@@ -1,0 +1,8 @@
+numpy
+scipy
+nltk
+torch>=2.4
+sentence-transformers>=3
+matplotlib
+pytest
+ruff
