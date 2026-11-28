@@ -17,3 +17,10 @@ def test_table_shows_the_gain_with_its_interval_except_for_bm25():
     text = table(_summary())
     assert "| scifact | BM25 | 0.500 |  | 0.800 | 1.0 |" in text
     assert "+0.020 [+0.010, +0.030]" in text
+
+
+def test_plan_adds_what_the_missing_methods_depend_on():
+    from retrieval.experiments import plan
+
+    assert plan(["hybrid (Qwen3)"]) == ["BM25", "dense (Qwen3)", "hybrid (Qwen3)"]
+    assert plan(["hybrid + rerank"]) == ["BM25", "dense (e5)", "hybrid (RRF)", "hybrid + rerank"]

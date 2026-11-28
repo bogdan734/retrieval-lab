@@ -5,7 +5,15 @@ from pathlib import Path
 
 from retrieval.experiments import DATASETS, METHODS, RESULTS
 
-COLORS = ("#B08A30", "#0891B2", "#8B5CF6", "#D9548F")  # validated for contrast and colour blindness on the surface
+# colour = kind of method, validated for contrast and colour blindness on the surface; hatching = Qwen3 model
+STYLE = {
+    "BM25": ("#B08A30", ""),
+    "dense (e5)": ("#0891B2", ""),
+    "hybrid (RRF)": ("#8B5CF6", ""),
+    "hybrid + rerank": ("#D9548F", ""),
+    "dense (Qwen3)": ("#0891B2", "////"),
+    "hybrid (Qwen3)": ("#8B5CF6", "////"),
+}
 SURFACE, INK, MUTED, GRID = "#0D0A1A", "#F5EFE6", "#A39FCB", "#221B45"
 
 
@@ -17,12 +25,16 @@ def figure(summary: dict, out: Path) -> None:
 
     fig, ax = plt.subplots(figsize=(8, 4.2), dpi=200, facecolor=SURFACE)
     ax.set_facecolor(SURFACE)
-    width = 0.2
-    for k, (method, color) in enumerate(zip(METHODS, COLORS, strict=True)):
-        xs = [i + (k - 1.5) * width for i in range(len(DATASETS))]
+    methods = [m for m in METHODS if all(m in summary[d] for d in DATASETS)]
+    width = 0.8 / len(methods)
+    for k, method in enumerate(methods):
+        color, hatch = STYLE[method]
+        xs = [i + (k - (len(methods) - 1) / 2) * width for i in range(len(DATASETS))]
         values = [summary[d][method]["ndcg@10"] for d in DATASETS]
-        bars = ax.bar(xs, values, width - 0.02, color=color, label=method, zorder=2)
-        ax.bar_label(bars, fmt="%.3f", color=INK, fontsize=6.5, padding=2)
+        bars = ax.bar(
+            xs, values, width - 0.02, color=color, hatch=hatch, edgecolor=SURFACE, linewidth=0, label=method, zorder=2
+        )
+        ax.bar_label(bars, fmt="%.3f", color=INK, fontsize=6, padding=2)
     ax.set_xticks(range(len(DATASETS)), list(DATASETS))
     ax.set_ylabel("nDCG@10", color=MUTED)
     ax.tick_params(colors=MUTED, length=0)
@@ -43,7 +55,7 @@ def table(summary: dict) -> str:
         "|---|---|---|---|---|---|",
     ]
     for d in DATASETS:
-        for method in METHODS:
+        for method in (m for m in METHODS if m in summary[d]):
             s = summary[d][method]
             gain = (
                 ""
