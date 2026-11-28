@@ -1,0 +1,45 @@
+<!doctype html><html><head><meta charset='utf-8'><title>retrieval-lab</title><link rel='stylesheet' href='https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap'><style>
+:root{--bg:#08060F;--panel:#0D0A1A;--line:#221B45;--ink:#F5EFE6;--muted:#A39FCB;--gold:#C8A040;--cyan:#22D3EE;--violet:#A78BFA}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg)}
+body{width:1600px;height:2000px;padding:72px 72px 56px;color:var(--ink);font:400 26px/1.45 'Inter',system-ui,sans-serif;display:flex;flex-direction:column;gap:28px}
+header{display:flex;flex-direction:column;gap:14px;padding-bottom:8px}
+.who{font:500 22px 'JetBrains Mono',monospace;color:var(--muted)}
+h1{font:700 76px/1.02 'Inter Tight','Inter',sans-serif;letter-spacing:-0.02em;margin:0;text-wrap:balance}
+h1 em{font-style:normal;color:var(--gold)}
+.sub{font-size:30px;color:var(--muted);max-width:1300px}
+.grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto;gap:24px;flex:1;min-height:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:30px 34px;display:flex;flex-direction:column;gap:14px;min-height:0}
+.panel h2{font:600 30px 'Inter Tight','Inter',sans-serif;margin:0;color:var(--ink)}
+.panel p{margin:0}.hl{color:var(--gold);font-weight:600}.c{color:var(--cyan)}
+.wide{grid-column:1/-1}
+.chart img{flex:1;min-height:0;width:100%;object-fit:contain;display:block}
+ol{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:14px;counter-reset:s}
+ol li{display:flex;gap:16px;align-items:flex-start}
+ol li::before{counter-increment:s;content:counter(s);flex:none;width:44px;height:44px;border-radius:22px;border:2px solid var(--gold);color:var(--gold);font:600 22px/40px 'JetBrains Mono',monospace;text-align:center}
+pre{margin:0;background:#05040A;border:1px solid var(--line);border-radius:14px;padding:22px 24px;font:400 21px/1.5 'JetBrains Mono',monospace;color:var(--ink);white-space:pre-wrap}
+pre .k{color:var(--violet)}pre .s{color:var(--gold)}pre .m{color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-size:23px}
+th{font-weight:500;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+td.n{text-align:right}tr.bad td{color:var(--gold)}
+.eq{font:500 26px 'JetBrains Mono',monospace;color:var(--ink);background:#05040A;border:1px solid var(--line);border-radius:14px;padding:16px 20px}
+footer{display:flex;justify-content:space-between;font:500 22px 'JetBrains Mono',monospace;color:var(--muted)}
+</style></head><body><header><div class='who'>Bohdan Havryliuk · github.com/bogdan734/retrieval-lab</div><h1>Which retrieval for <em>RAG</em>?</h1><div class='sub'>BM25, dense, hybrid and a reranker on three BEIR sets, every difference with a paired 95% interval.</div></header><div class='grid'>
+<div class='panel'><h2>The setup</h2><ol>
+<li><span><span class='hl'>BM25</span> from scratch on a sparse matrix, checked against the published Anserini numbers.</span></li>
+<li><span><span class='c'>E5</span> dense vectors, then reciprocal rank fusion of both top-100 lists.</span></li>
+<li><span>An MS MARCO cross-encoder re-scores the fused top 100.</span></li></ol></div>
+<div class='panel'><h2>The verdict</h2>
+<p><span class='hl'>Hybrid</span> beats BM25 on all three sets, beats dense on two and ties on the third, at 12 ms a query.</p>
+<p>The reranker added nothing measurable over hybrid, lost on SciFact, and was <span class='hl'>30–40×</span> slower.</p>
+<div class='eq'>RRF(d) = Σ 1 / (60 + rank(d))</div></div>
+<div class='panel wide chart'><h2>nDCG@10 by method and dataset</h2><img src='ndcg.png'></div>
+<div class='panel'><h2>Hybrid minus BM25, nDCG@10</h2><table>
+<tr><th>dataset</th><th>gain</th><th>95% CI</th></tr>
+<tr><td>SciFact</td><td class='n'>+0.042</td><td class='n'>[+0.017, +0.066]</td></tr>
+<tr><td>NFCorpus</td><td class='n'>+0.029</td><td class='n'>[+0.017, +0.041]</td></tr>
+<tr><td>FiQA</td><td class='n'>+0.125</td><td class='n'>[+0.109, +0.141]</td></tr></table></div>
+<div class='panel'><h2>Why intervals</h2>
+<p>On SciFact the dense model looks <span class='hl'>0.018</span> better than BM25. The interval is <span class='c'>[−0.019, +0.054]</span>: it could be noise.</p>
+<p>An average alone would have called it a win.</p></div>
+</div><footer><span>python -m retrieval.experiments · python -m retrieval.plot</span><span>Apache-2.0</span></footer></body></html>
