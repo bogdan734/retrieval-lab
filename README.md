@@ -1,20 +1,40 @@
 # retrieval-lab: which retrieval should a RAG system use?
 
-![BM25, two dense models, hybrid and reranked retrieval on three BEIR sets](assets/card.png)
+**Short answer.** Measure BM25 and your dense model on your own queries first. If they score close, fuse them: it costs almost nothing, and here it helped or tied. If the dense model is far ahead, use it alone, because fusion then drags it down. A better embedding model moved the score more than fusion or a small reranker did.
 
-The standard ways to fetch documents for a RAG system, measured on three public BEIR datasets with the same queries, and every difference reported with a paired 95% confidence interval rather than a bare average:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/gain-dark.svg">
+  <img src="assets/gain-light.svg" width="640" alt="Gain in nDCG@10 over BM25 for five retrieval methods on SciFact, NFCorpus and FiQA, with paired 95% intervals. The largest gain is Qwen3 dense on FiQA, +0.214.">
+</picture>
 
-- **BM25**, written from scratch on a sparse matrix (Okapi, Porter stemming, Anserini's k1 = 0.9, b = 0.4);
-- **dense**, with two bi-encoders: multilingual E5-base with its "query:" and "passage:" prefixes, and Qwen3-Embedding-0.6B with one generic instruction on the query side;
-- **hybrid**: reciprocal rank fusion (RRF) of the top 100 from BM25 and from a dense model;
-- **hybrid + rerank**: the E5 hybrid's top 100 re-scored by the MS MARCO MiniLM cross-encoder.
+BM25, two dense models, hybrid and reranked retrieval on three public BEIR datasets, with the same queries for every method and a paired 95% interval on every difference.
+
+## Why it matters
+
+Retrieval decides what a RAG system can answer, and the usual advice is "use hybrid and add a reranker". With the stronger dense model here, fusion helped on one set, changed nothing measurable on the second and hurt on the third. The reranker did not pay on any of them. Averages alone hide this: on SciFact the E5 model looks 0.018 better than BM25, and the interval says it could be noise.
+
+| Decision | Evidence |
+|---|---|
+| Fuse BM25 with dense when they score close | With E5, hybrid beats dense on SciFact (+0.023 [+0.001, +0.046]) and NFCorpus (+0.026 [+0.013, +0.040]) |
+| Don't fuse when dense is far ahead | On FiQA with Qwen3, fusion loses 0.065 [0.046, 0.084] |
+| Spend on the embedding model first | Qwen3 over E5: +0.078 [+0.058, +0.099] on FiQA, +0.032 [+0.019, +0.046] on NFCorpus, a tie on SciFact, for 76 to 106 ms a query instead of 11 to 13 |
+| Test a reranker before paying for it | This small one added +0.002 and +0.005 (both intervals cover zero), lost 0.028 [−0.057, 0.000] on SciFact and made a query 30 to 40 times slower |
 
 ## Quick start
 
+Check the nDCG scores and the intervals over BM25 without a GPU or a download. Standard library only, about 20 seconds:
+
+```bash
+git clone https://github.com/bogdan734/retrieval-lab && cd retrieval-lab
+python scripts/recompute.py       # rebuilds them from the per-query scores and redraws the chart above
+```
+
+Run the whole experiment:
+
 ```bash
 pip install -r requirements.txt
-python -m retrieval.experiments   # downloads SciFact, NFCorpus and FiQA from the BEIR site; ~25 min on an M3 Max, about an hour more for the Qwen3 embeddings
-python -m retrieval.plot          # redraws assets/ndcg.png and prints the table
+python -m retrieval.experiments   # downloads SciFact, NFCorpus and FiQA; ~25 min on an M3 Max, about an hour more for the Qwen3 embeddings
+python -m retrieval.plot          # prints the table and redraws assets/ndcg.png
 scripts/check                     # ruff and the tests
 ```
 
@@ -41,30 +61,24 @@ scripts/check                     # ruff and the tests
 | fiqa | dense (Qwen3) | 0.459 | +0.214 [+0.190, +0.239] | 0.790 | 102.5 |
 | fiqa | hybrid (Qwen3) | 0.395 | +0.150 [+0.134, +0.166] | 0.757 | 103.3 |
 
-300, 323 and 648 test queries; latency is the median per query on an M3 Max (MPS), including encoding the query.
+300, 323 and 648 test queries. Latency is the median per query on an M3 Max (MPS), including encoding the query.
 
-![nDCG@10 by method and dataset](assets/ndcg.png)
+## What is compared
 
-## What the intervals say
+- **BM25**, written from scratch on a sparse matrix (Okapi, Porter stemming, Anserini's k1 = 0.9, b = 0.4).
+- **Dense**, two bi-encoders: multilingual E5-base with its "query:" and "passage:" prefixes, and Qwen3-Embedding-0.6B with one generic instruction on the query side.
+- **Hybrid**: reciprocal rank fusion (RRF, k = 60) of the top 100 from BM25 and from a dense model.
+- **Hybrid + rerank**: the E5 hybrid's top 100 re-scored by the MS MARCO MiniLM cross-encoder.
 
-- **Fusion helps when the two retrievers are close and hurts when one is far ahead.** With E5, hybrid beats BM25 on all three sets, beats dense retrieval on SciFact (+0.023 [+0.001, +0.046]) and NFCorpus (+0.026 [+0.013, +0.040]), and ties it on FiQA (−0.012 [−0.029, +0.006]). With Qwen3 the same fusion adds +0.038 [+0.012, +0.064] on SciFact, nothing measurable on NFCorpus (+0.006 [−0.006, +0.019]), and loses 0.065 [0.046, 0.084] on FiQA. There BM25 scores 0.245 against 0.459 for the dense model, and RRF gives both lists the same weight.
-- **A better dense model moved more than fusion or reranking did.** Qwen3 over E5: +0.078 [+0.058, +0.099] on FiQA, +0.032 [+0.019, +0.046] on NFCorpus and a tie on SciFact (+0.009 [−0.018, +0.035]), for a model twice the size and 76 to 106 ms a query instead of 11 to 13.
-- **Dense alone depends on the domain.** E5 wins big on FiQA's financial questions (+0.136 over BM25) and is no better than BM25 on the scientific and medical sets. Qwen3 beats BM25 on NFCorpus and FiQA, and on SciFact its interval still covers zero (+0.027 [−0.009, +0.062]).
-- **The small reranker did not pay.** Over the E5 hybrid ranking it adds +0.002 [−0.010, +0.014] on NFCorpus and +0.005 [−0.012, +0.022] on FiQA, and loses 0.028 [−0.057, 0.000] on SciFact, while making each query 30 to 40 times slower. That is one 22M-parameter MS MARCO cross-encoder from 2021; it says nothing about larger or newer rerankers. Test one on your own data before paying for it.
-- Averages alone would have told a different story: on SciFact the E5 model looks 0.018 better than BM25, but the interval says that could be noise.
+nDCG@10 has linear gains, as trec_eval computes it. Every comparison is paired: the same queries, the per-query difference, 10,000 bootstrap resamples ([`retrieval/metrics.py`](retrieval/metrics.py)).
 
-So there is no single safe default. Measure BM25 and the dense model on your own queries first: fuse them when they score close, and use the dense model alone when it is far ahead.
+**The BM25 is checked against the reference.** The BEIR paper reports Anserini's BM25 at 0.665 (SciFact), 0.325 (NFCorpus) and 0.236 (FiQA). This one gives 0.676, 0.323 and 0.245 with Porter stemming, and 0.661, 0.309 and 0.236 without it. The remaining gap is tokenization detail. [`tests/test_bm25_metrics.py`](tests/test_bm25_metrics.py) checks one score against the textbook formula by hand.
 
-## The BM25 is checked against the reference
+## What this does not show
 
-The BEIR paper reports Anserini's BM25 at 0.665 (SciFact), 0.325 (NFCorpus) and 0.236 (FiQA). This implementation gives 0.676, 0.323 and 0.245 with Porter stemming, and 0.661, 0.309 and 0.236 without it: the remaining gap is tokenization detail, not a different method. [`tests/test_bm25_metrics.py`](tests/test_bm25_metrics.py) also checks one score against the textbook formula by hand.
-
-## Method
-
-- nDCG@10 with linear gains, as trec_eval computes it; recall@100 over each method's top 100.
-- Every comparison is paired: the same queries, the per-query difference, 10,000 bootstrap resamples ([`retrieval/metrics.py`](retrieval/metrics.py)).
-- RRF uses k = 60 (Cormack et al., 2009).
-- Document embeddings are cached in `data/<name>/<model>.npy`; a second run takes minutes.
+- Three English datasets. Your documents may behave like none of them.
+- One reranker, a 22M-parameter MS MARCO cross-encoder from 2021. It says nothing about larger or newer ones.
+- RRF gives both lists the same weight. A tuned weight could do better when one retriever is ahead.
 - Both dense models are off-the-shelf checkpoints. Their training sets were not checked for overlap with the training splits of these datasets.
 
 ## References
